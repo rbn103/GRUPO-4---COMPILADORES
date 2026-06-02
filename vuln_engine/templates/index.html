@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Motor de Reportes — Mitigación de Vulnerabilidades</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap');
+
+    :root {
+      --bg: #0a0e1a;
+      --surface: #111827;
+      --border: #1e293b;
+      --accent: #00d4ff;
+      --accent2: #7c3aed;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --ok: #22c55e;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --p1: #ef4444;
+      --p2: #f59e0b;
+      --p3: #3b82f6;
+      --p4: #22c55e;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ── HEADER ── */
+    header {
+      background: linear-gradient(135deg, #0d1b2a 0%, #1a0a2e 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 1.2rem 2rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .logo-icon {
+      width: 44px; height: 44px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem;
+    }
+
+    header h1 {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    header h1 span { color: var(--accent); }
+
+    .badge {
+      margin-left: auto;
+      background: rgba(0, 212, 255, 0.1);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 0.3rem 0.8rem;
+      border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+    }
+
+    /* ── LAYOUT ── */
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 2rem;
+      display: grid;
+      gap: 1.5rem;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+
+    /* ── CARDS ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+    }
+
+    .card-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .card-title .phase-num {
+      background: var(--accent2);
+      color: #fff;
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.65rem;
+    }
+
+    /* ── INPUT AREA ── */
+    .input-zone {
+      grid-column: 1 / -1;
+    }
+
+    textarea {
+      width: 100%;
+      height: 160px;
+      background: #0d1424;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      padding: 1rem;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    textarea:focus { border-color: var(--accent); }
+
+    .btn-row {
+      display: flex;
+      gap: 0.75rem;
+      margin-top: 1rem;
+      flex-wrap: wrap;
+    }
+
+    button {
+      padding: 0.6rem 1.5rem;
+      border: none;
+      border-radius: 8px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+    }
+
+    .btn-primary:hover { opacity: 0.85; transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .btn-secondary {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ── PIPELINE ── */
+    .pipeline {
+      display: flex;
+      gap: 0;
+      align-items: center;
+      grid-column: 1 / -1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.5rem;
+      overflow-x: auto;
+    }
+
+    .pipe-step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.4rem;
+      min-width: 110px;
+    }
+
+    .pipe-icon {
+      width: 42px; height: 42px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      background: #1e293b;
+      border: 2px solid #1e293b;
+      transition: all 0.3s;
+    }
+
+    .pipe-icon.active { border-color: var(--accent); box-shadow: 0 0 12px rgba(0,212,255,0.3); }
+    .pipe-icon.done { border-color: var(--ok); background: rgba(34,197,94,0.1); }
+
+    .pipe-label {
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-align: center;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .pipe-arrow {
+      flex: 1;
+      height: 2px;
+      background: var(--border);
+      min-width: 20px;
+      position: relative;
+    }
+
+    .pipe-arrow::after {
+      content: '▶';
+      position: absolute;
+      right: -6px;
+      top: -7px;
+      font-size: 0.6rem;
+      color: var(--muted);
+    }
+
+    /* ── METRICS ── */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      grid-column: 1 / -1;
+    }
+
+    .metric {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.2rem;
+      text-align: center;
+    }
+
+    .metric-value {
+      font-size: 2.2rem;
+      font-weight: 800;
+      line-height: 1;
+      margin-bottom: 0.3rem;
+    }
+
+    .metric-label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .metric.p1 .metric-value { color: var(--p1); }
+    .metric.p2 .metric-value { color: var(--p2); }
+    .metric.p3 .metric-value { color: var(--p3); }
+    .metric.p4 .metric-value { color: var(--p4); }
+
+    /* ── RISK SCORE ── */
+    .risk-display {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+    }
+
+    .risk-circle {
+      width: 80px; height: 80px;
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 3px solid var(--muted);
+      flex-shrink: 0;
+    }
+
+    .risk-circle .score { font-size: 1.6rem; font-weight: 800; }
+    .risk-circle .of10 { font-size: 0.65rem; color: var(--muted); }
+
+    .risk-circle.critico { border-color: var(--p1); color: var(--p1); }
+    .risk-circle.alto    { border-color: var(--p2); color: var(--p2); }
+    .risk-circle.medio   { border-color: var(--p3); color: var(--p3); }
+    .risk-circle.bajo    { border-color: var(--p4); color: var(--p4); }
+
+    /* ── TOKEN TABLE ── */
+    .token-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.75rem;
+    }
+
+    .token-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 4px;
+      border: 1px solid;
+    }
+
+    .token-tag.CVE { border-color: var(--p1); color: var(--p1); background: rgba(239,68,68,0.1); }
+    .token-tag.IP { border-color: var(--p3); color: var(--p3); background: rgba(59,130,246,0.1); }
+    .token-tag.VULNERABILIDAD { border-color: var(--p2); color: var(--p2); background: rgba(245,158,11,0.1); }
+    .token-tag.ACCION { border-color: var(--p4); color: var(--p4); background: rgba(34,197,94,0.1); }
+    .token-tag.SEVERIDAD { border-color: var(--accent2); color: var(--accent2); background: rgba(124,58,237,0.1); }
+    .token-tag.default { border-color: var(--border); color: var(--muted); }
+
+    /* ── ACTIONS TABLE ── */
+    .actions-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+      margin-top: 0.75rem;
+    }
+
+    .actions-table th {
+      text-align: left;
+      padding: 0.5rem 0.75rem;
+      background: #0d1424;
+      color: var(--muted);
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .actions-table td {
+      padding: 0.6rem 0.75rem;
+      border-bottom: 1px solid rgba(30,41,59,0.5);
+      vertical-align: middle;
+    }
+
+    .priority-badge {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 0.7rem;
+    }
+
+    .priority-badge.P1 { background: rgba(239,68,68,0.2); color: var(--p1); }
+    .priority-badge.P2 { background: rgba(245,158,11,0.2); color: var(--p2); }
+    .priority-badge.P3 { background: rgba(59,130,246,0.2); color: var(--p3); }
+    .priority-badge.P4 { background: rgba(34,197,94,0.2); color: var(--p4); }
+
+    .accion-code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--accent);
+    }
+
+    /* ── LOADING ── */
+    .loader { display: none; }
+    .loader.active { display: flex; align-items: center; gap: 0.75rem; }
+
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── EMPTY STATE ── */
+    .empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem;
+      color: var(--muted);
+      text-align: center;
+      gap: 0.5rem;
+    }
+
+    .empty .icon { font-size: 2.5rem; opacity: 0.3; }
+
+    /* ── JSON VIEWER ── */
+    .json-viewer {
+      background: #0d1424;
+      border-radius: 8px;
+      padding: 1rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      overflow-x: auto;
+      max-height: 300px;
+      overflow-y: auto;
+      color: #94a3b8;
+      white-space: pre-wrap;
+      margin-top: 0.75rem;
+    }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 768px) {
+      .grid-2, .metrics-grid { grid-template-columns: 1fr; }
+      .pipeline { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo-icon">🛡️</div>
+  <h1>Motor de Reportes — <span>Mitigación de Vulnerabilidades</span></h1>
+  <div class="badge">v1.0.0 · Lima 2026</div>
+</header>
+
+<div class="container">
+
+  <!-- INPUT -->
+  <div class="card input-zone">
+    <div class="card-title">📄 Reporte de Vulnerabilidad</div>
+    <textarea id="reporteInput" placeholder="Pegue aquí el reporte de vulnerabilidades...&#10;&#10;Ejemplo: Se detectó CVE-2024-1472 (crítico) en servidor 192.168.1.50 puerto 445. La vulnerabilidad tipo buffer overflow permite RCE. Se recomienda parchear inmediatamente."></textarea>
+    <div class="btn-row">
+      <button class="btn-primary" id="btnAnalizar" onclick="analizarReporte()">
+        ⚡ Ejecutar Pipeline Completo
+      </button>
+      <button class="btn-secondary" onclick="cargarEjemplo()">📋 Cargar Ejemplo</button>
+      <button class="btn-secondary" onclick="limpiar()">🗑️ Limpiar</button>
+      <div class="loader" id="loader">
+        <div class="spinner"></div>
+        <span style="font-size:0.8rem;color:var(--muted)">Procesando pipeline...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- PIPELINE VISUAL -->
+  <div class="pipeline">
+    <div class="pipe-step">
+      <div class="pipe-icon" id="pipe1">🔤</div>
+      <div class="pipe-label">Léxico</div>
+    </div>
+    <div class="pipe-arrow"></div>
+    <div class="pipe-step">
+      <div class="pipe-icon" id="pipe2">🏗️</div>
+      <div class="pipe-label">Sintáctico</div>
+    </div>
+    <div class="pipe-arrow"></div>
+    <div class="pipe-step">
+      <div class="pipe-icon" id="pipe3">🧠</div>
+      <div class="pipe-label">Semántico</div>
+    </div>
+    <div class="pipe-arrow"></div>
+    <div class="pipe-step">
+      <div class="pipe-icon" id="pipe4">🏷️</div>
+      <div class="pipe-label">Clasificación</div>
+    </div>
+    <div class="pipe-arrow"></div>
+    <div class="pipe-step">
+      <div class="pipe-icon" id="pipe5">🚀</div>
+      <div class="pipe-label">Generación</div>
+    </div>
+  </div>
+
+  <!-- MÉTRICAS -->
+  <div class="metrics-grid" id="metricsSection" style="display:none">
+    <div class="metric p1">
+      <div class="metric-value" id="metP1">0</div>
+      <div class="metric-label">P1 — Críticas</div>
+    </div>
+    <div class="metric p2">
+      <div class="metric-value" id="metP2">0</div>
+      <div class="metric-label">P2 — Altas</div>
+    </div>
+    <div class="metric p3">
+      <div class="metric-value" id="metP3">0</div>
+      <div class="metric-label">P3 — Medias</div>
+    </div>
+    <div class="metric p4">
+      <div class="metric-value" id="metP4">0</div>
+      <div class="metric-label">P4 — Bajas</div>
+    </div>
+  </div>
+
+  <!-- RIESGO + LÉXICO -->
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><span class="phase-num">3</span> Análisis Semántico — Nivel de Riesgo</div>
+      <div id="riesgoContent">
+        <div class="empty"><div class="icon">🔍</div><div>Sin datos aún</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="phase-num">1</span> Tokens Léxicos Identificados</div>
+      <div id="lexicoContent">
+        <div class="empty"><div class="icon">🔤</div><div>Sin datos aún</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACCIONES -->
+  <div class="card">
+    <div class="card-title"><span class="phase-num">5</span> Acciones Automatizadas de Mitigación</div>
+    <div id="accionesContent">
+      <div class="empty"><div class="icon">⚡</div><div>Las acciones aparecerán tras el análisis</div></div>
+    </div>
+  </div>
+
+  <!-- REPORTE JSON -->
+  <div class="card">
+    <div class="card-title">📦 Reporte Completo (JSON)</div>
+    <div id="jsonContent">
+      <div class="empty"><div class="icon">📦</div><div>Sin datos aún</div></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const EJEMPLOS = [
+  `Se identificó la vulnerabilidad CVE-2024-1472 con severidad crítica en el servidor Windows 192.168.1.50 puerto 445. La falla de tipo buffer overflow permite ejecución remota de código (RCE) por un atacante no autenticado. También se detectó CVE-2023-4966 alto en el servidor 10.0.0.15 versión v6.1.2 del appliance Citrix. Se recomienda parchear, aislar los sistemas afectados y actualizar las reglas del IDS inmediatamente.`,
+  `Alerta de seguridad: se detectó intento de SQL injection (SQLi) en la API del portal web 172.16.5.20 puerto 8080. La aplicación en versión v2.3.1 no valida correctamente los parámetros de entrada. Nivel de riesgo medio. Se sugiere revisar el código, aplicar prepared statements y bloquear la IP origen.`,
+  `Reporte informativo: se encontró Cross-Site Scripting (XSS) almacenado en el módulo de comentarios. Sistema afectado: 192.168.10.100 v1.0.4. Severity: medium. Se recomienda sanitizar los inputs y actualizar las cabeceras CSP en el próximo mantenimiento.`
+];
+
+let ejemploIdx = 0;
+
+function cargarEjemplo() {
+  document.getElementById('reporteInput').value = EJEMPLOS[ejemploIdx % EJEMPLOS.length];
+  ejemploIdx++;
+}
+
+function limpiar() {
+  document.getElementById('reporteInput').value = '';
+  resetPipeline();
+  document.getElementById('riesgoContent').innerHTML = '<div class="empty"><div class="icon">🔍</div><div>Sin datos aún</div></div>';
+  document.getElementById('lexicoContent').innerHTML = '<div class="empty"><div class="icon">🔤</div><div>Sin datos aún</div></div>';
+  document.getElementById('accionesContent').innerHTML = '<div class="empty"><div class="icon">⚡</div><div>Las acciones aparecerán tras el análisis</div></div>';
+  document.getElementById('jsonContent').innerHTML = '<div class="empty"><div class="icon">📦</div><div>Sin datos aún</div></div>';
+  document.getElementById('metricsSection').style.display = 'none';
+}
+
+function resetPipeline() {
+  for (let i = 1; i <= 5; i++) {
+    const el = document.getElementById(`pipe${i}`);
+    el.className = 'pipe-icon';
+  }
+}
+
+async function animatePipeline() {
+  for (let i = 1; i <= 5; i++) {
+    const el = document.getElementById(`pipe${i}`);
+    el.className = 'pipe-icon active';
+    await new Promise(r => setTimeout(r, 300));
+    el.className = 'pipe-icon done';
+  }
+}
+
+function nivelClass(nivel) {
+  const map = { 'CRÍTICO': 'critico', 'ALTO': 'alto', 'MEDIO': 'medio', 'BAJO': 'bajo', 'INFORMATIVO': 'bajo' };
+  return map[nivel] || 'bajo';
+}
+
+async function analizarReporte() {
+  const texto = document.getElementById('reporteInput').value.trim();
+  if (!texto) {
+    alert('Por favor ingrese un reporte de vulnerabilidades.');
+    return;
+  }
+
+  const btn = document.getElementById('btnAnalizar');
+  const loader = document.getElementById('loader');
+  btn.disabled = true;
+  loader.classList.add('active');
+  resetPipeline();
+
+  try {
+    const [res] = await Promise.all([
+      fetch('/api/analizar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reporte: texto })
+      }),
+      animatePipeline()
+    ]);
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Error en el servidor');
+
+    renderResultados(data);
+  } catch (err) {
+    alert('Error: ' + err.message);
+    resetPipeline();
+  } finally {
+    btn.disabled = false;
+    loader.classList.remove('active');
+  }
+}
+
+function renderResultados(data) {
+  const re = data.resumen_ejecutivo;
+  const pipeline = data.pipeline;
+
+  // Métricas
+  document.getElementById('metricsSection').style.display = 'grid';
+  document.getElementById('metP1').textContent = re.distribucion_prioridad.P1_críticas;
+  document.getElementById('metP2').textContent = re.distribucion_prioridad.P2_altas;
+  document.getElementById('metP3').textContent = re.distribucion_prioridad.P3_medias;
+  document.getElementById('metP4').textContent = re.distribucion_prioridad.P4_bajas;
+
+  // Riesgo semántico
+  const nc = nivelClass(re.nivel_riesgo_global);
+  document.getElementById('riesgoContent').innerHTML = `
+    <div class="risk-display">
+      <div class="risk-circle ${nc}">
+        <div class="score">${re.score_global}</div>
+        <div class="of10">/10</div>
+      </div>
+      <div>
+        <div style="font-size:1.2rem;font-weight:800;color:var(--${nc === 'critico' ? 'p1' : nc === 'alto' ? 'p2' : nc === 'medio' ? 'p3' : 'p4'})">${re.nivel_riesgo_global}</div>
+        <div style="font-size:0.8rem;color:var(--muted);margin-top:0.3rem">${re.total_vulnerabilidades} vulnerabilidad(es) detectada(s)</div>
+        <div style="font-size:0.75rem;color:var(--muted)">SLA más urgente: <strong style="color:var(--text)">${re.sla_mas_urgente_horas}h</strong></div>
+        <div style="font-size:0.75rem;color:var(--muted)">CVEs: ${(re.cves_detectados || []).join(', ') || 'ninguno'}</div>
+        <div style="font-size:0.75rem;color:var(--muted)">IPs afectadas: ${(re.ips_afectadas || []).join(', ') || 'no especificadas'}</div>
+      </div>
+    </div>
+  `;
+
+  // Tokens léxicos
+  const lexico = pipeline.fase_1_lexico;
+  const tags = [];
+  (lexico.cves || []).forEach(v => tags.push({ tipo: 'CVE', valor: v }));
+  (lexico.ips || []).forEach(v => tags.push({ tipo: 'IP', valor: v }));
+  (lexico.terminos_vulnerabilidad || []).forEach(v => tags.push({ tipo: 'VULNERABILIDAD', valor: v }));
+  (lexico.terminos_accion || []).forEach(v => tags.push({ tipo: 'ACCION', valor: v }));
+  Object.keys(lexico.severidades_detectadas || {}).forEach(v => tags.push({ tipo: 'SEVERIDAD', valor: v }));
+
+  document.getElementById('lexicoContent').innerHTML = `
+    <div style="font-size:0.75rem;color:var(--muted);margin-bottom:0.5rem">${lexico.tokens_total} tokens identificados</div>
+    <div class="token-list">
+      ${tags.length > 0 ? tags.map(t => `<span class="token-tag ${t.tipo}">${t.tipo}: ${t.valor}</span>`).join('') : '<span style="color:var(--muted);font-size:0.8rem">Sin tokens identificados</span>'}
+    </div>
+  `;
+
+  // Acciones
+  const acciones = data.acciones || [];
+  if (acciones.length === 0) {
+    document.getElementById('accionesContent').innerHTML = '<div class="empty"><div class="icon">✅</div><div>No se generaron acciones</div></div>';
+  } else {
+    document.getElementById('accionesContent').innerHTML = `
+      <div style="font-size:0.75rem;color:var(--muted);margin-bottom:0.75rem">${acciones.length} acciones automatizadas generadas</div>
+      <table class="actions-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Prioridad</th>
+            <th>Acción</th>
+            <th>Descripción</th>
+            <th>SLA</th>
+            <th>Responsable</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${acciones.map(a => `
+            <tr>
+              <td style="font-family:'JetBrains Mono',monospace;font-size:0.7rem;color:var(--muted)">${a.id}</td>
+              <td><span class="priority-badge ${a.prioridad}">${a.prioridad}</span></td>
+              <td class="accion-code">${a.accion}</td>
+              <td style="color:var(--text)">${a.descripcion}</td>
+              <td style="color:var(--muted);font-size:0.75rem">${a.metadata?.sla_horas ?? '?'}h</td>
+              <td style="color:var(--muted);font-size:0.7rem">${a.metadata?.responsable ?? '—'}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  // JSON
+  document.getElementById('jsonContent').innerHTML = `
+    <div class="json-viewer">${JSON.stringify(data, null, 2)}</div>
+  `;
+}
+</script>
+
+</body>
+</html>
